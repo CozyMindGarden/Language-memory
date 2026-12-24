@@ -1,0 +1,692 @@
+   <!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Меморина ✨</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✨</text></svg>">
+    <style>
+        :root {
+            --primary-color: #00796b;
+            --secondary-color: #00acc1;
+            --bg-gradient: linear-gradient(135deg, #e0f7fa 0%, #80deea 100%);
+            --score-color: #ff9f43;
+            --win-color: #27ae60;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0; background: var(--bg-gradient);
+            min-height: 100vh; display: flex; align-items: center; justify-content: center;
+            position: relative; overflow-x: hidden;
+        }
+
+        #score-board {
+            position: absolute; top: 20px; left: 20px;
+            background: white; padding: 10px 20px; border-radius: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            border: 3px solid var(--score-color);
+            z-index: 10;
+        }
+        #score-board div { font-size: 12px; color: #666; font-weight: bold; }
+        #score-board span { font-size: 24px; color: var(--score-color); font-weight: 900; }
+
+        /* Настройка ориентации */
+        #settings-panel {
+            position: absolute; top: 10px; right: 10px;
+            background: white; padding: 8px 12px; border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            z-index: 10; font-size: 11px;
+        }
+
+        /* МАГИЯ АДАПТИВНОСТИ: когда экран узкий */
+        @media (max-width: 600px) {
+            #score-board, #settings-panel {
+                position: static; /* Убираем абсолютное позиционирование */
+                width: auto;
+                margin: 5px;
+            }
+
+            /* Создаем контейнер-обертку в HTML (инструкция ниже) или
+               просто заставим их встать в ряд */
+            body {
+                flex-direction: column;
+                justify-content: flex-start;
+                padding-top: 10px;
+            }
+
+            /* Чтобы блоки не наезжали, добавим им общий контейнер
+               или расположим их один под другим */
+            .controls-wrapper {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                width: 95%;
+                max-width: 400px;
+                margin-bottom: 10px;
+            }
+        }
+
+        #win-message {
+            position: fixed; top: 50px; left: 50%; transform: translateX(-50%);
+            background: var(--win-color); color: white; padding: 15px 40px;
+            border-radius: 50px; font-size: 24px; font-weight: bold;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+            z-index: 200; display: none; animation: bounce 1s infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateX(-50%) translateY(0); }
+            50% { transform: translateX(-50%) translateY(-10px); }
+        }
+
+        #menu, #game-screen {
+            display: flex; flex-direction: column; align-items: center;
+            width: 100%; max-width: 1000px; padding: 20px;
+        }
+
+        .hidden { display: none !important; }
+        h1 { color: #006064; text-align: center; margin-bottom: 20px; }
+        .top-label { font-size: 0.9em; color: #00796b; font-weight: bold; margin-bottom: 5px; }
+
+        .menu-grid {
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; width: 100%; max-width: 500px;
+        }
+
+        .btn-cat {
+            padding: 20px 10px; font-size: 16px; font-weight: bold; color: white;
+            background-color: var(--primary-color); border: none; border-radius: 15px;
+            cursor: pointer; transition: all 0.3s; display: flex; flex-direction: column; align-items: center; gap: 10px;
+        }
+        .btn-cat:hover { transform: translateY(-3px); background-color: #004d40; }
+
+        .main-layout { display: flex; gap: 30px; align-items: center; justify-content: center; width: 100%; }
+
+        /* Адаптивность раскладки */
+        @media (max-width: 800px) {
+            .main-layout { flex-direction: column; }
+            .side-panel { width: 100%; flex-direction: row !important; flex-wrap: wrap; justify-content: center; }
+        }
+
+        .game-container {
+            display: grid; grid-gap: 10px; perspective: 1000px;
+            justify-content: center;
+        }
+
+        .side-panel {
+            display: flex; flex-direction: column; gap: 15px; background: rgba(255,255,255,0.6);
+            padding: 20px; border-radius: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            min-width: 180px;
+        }
+        .level-btn {
+            padding: 10px; border: 2px solid var(--primary-color); border-radius: 10px;
+            background: white; color: var(--primary-color); font-weight: bold; cursor: pointer; transition: 0.3s;
+            font-size: 13px; flex: 1; min-width: 120px;
+        }
+        .level-btn.active { background: var(--primary-color); color: white; }
+
+         .lang-selector {
+              display: flex;
+              justify-content: center;
+              gap: 10px;
+              margin-bottom: 20px;
+              background: rgba(255, 255, 255, 0.5);
+              padding: 10px;
+              border-radius: 30px;
+          }
+
+          .lang-option {
+              cursor: pointer;
+              display: flex;
+              align-items: center;
+          }
+
+          .lang-option input {
+              display: none; /* Прячем стандартные кружочки радиокнопок */
+          }
+
+          .lang-option span {
+              padding: 8px 15px;
+              border-radius: 20px;
+              background: white;
+              font-size: 14px;
+              font-weight: bold;
+              color: var(--primary-color);
+              transition: 0.3s;
+              border: 2px solid transparent;
+          }
+
+          .lang-option input:checked + span {
+              background: var(--primary-color);
+              color: white;
+              box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+          }
+
+          .lang-option:hover span {
+              border-color: var(--secondary-color);
+          }
+
+        .card {
+            width: 100px; height: 100px; background-color: #ffffff; border-radius: 12px;
+            display: flex; align-items: center; justify-content: center; text-align: center;
+            padding: 5px; box-sizing: border-box; font-size: 13px; font-weight: bold; color: transparent;
+            cursor: pointer; box-shadow: 0 4px 8px rgba(0,0,0,0.1); transition: transform 0.5s, background-color 0.3s;
+            user-select: none; transform-style: preserve-3d;
+        }
+        .card span { display: block; line-height: 1.2; }
+        .card.flipped { background-color: var(--secondary-color); color: white; transform: rotateY(180deg); }
+        .card.flipped span { transform: scaleX(-1); }
+        .card.matched { background-color: #4db6ac; color: white; cursor: default; transform: none; }
+        .card.matched span { transform: none; }
+
+        .btn-small { padding: 10px 15px; border-radius: 20px; font-size: 14px; cursor: pointer; border: none; color: white; font-weight: bold; flex: 1; }
+        #fireworks { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 100; }
+    </style>
+</head>
+<body>
+
+      <div class="controls-wrapper">
+          <div id="score-board">
+              <div id="score-label">ҰПАЙ | ОЧКИ</div>
+              <span id="score-value">0</span>
+          </div>
+
+          <div id="settings-panel">
+              <div id="settings-title" style="font-weight: bold; margin-bottom: 3px;">Бағыты | Ориентация:</div>
+              <div style="display: flex; gap: 10px;">
+                <label>
+                    <input type="radio" id="hor" name="orient" value="horizontal" checked onclick="initGame()">
+                    <span id="label-hor">🖥️ Жатық | Гориз.</span>
+                </label>
+                <label>
+                    <input type="radio" id="ver" name="orient" value="vertical" onclick="initGame()">
+                    <span id="label-ver">📱 Тік | Верт.</span>
+                </label>
+              </div>
+          </div>
+      </div>
+
+    <div id="win-message">Керемет! Отлично! 🏆</div>
+
+    <canvas id="fireworks"></canvas>
+
+    <div id="menu">
+
+         <div class="lang-selector">
+            <label class="lang-option">
+                <input type="radio" name="langPair" value="kz-ru" checked>
+                <span>KZ ⟷ RU</span>
+            </label>
+            <label class="lang-option">
+                <input type="radio" name="langPair" value="ru-en">
+                <span>RU ⟷ EN</span>
+            </label>
+            <label class="lang-option">
+                <input type="radio" name="langPair" value="kz-en">
+                <span>KZ ⟷ EN</span>
+            </label>
+        </div>
+
+        <h1 id="main-title">Меморина (Қазақ - Орыс)</h1>
+        <div class="menu-grid" id="menuGrid"></div>
+    </div>
+
+    <div id="game-screen" class="hidden">
+        <div class="top-label" id="proverb-label">
+             Ақыл — тозбайтын тон, білім — таусылмайтын кен.
+        </div>
+        <h1 id="game-title">Название</h1>
+
+        <div class="main-layout">
+            <div class="game-container" id="gameBoard"></div>
+
+            <div class="side-panel">
+                <div id="level-title" style="font-weight: bold; text-align: center; margin-bottom: 5px; font-size: 14px; width: 100%;"></div>
+                <button class="level-btn active" id="level-easy" onclick="changeLevel('easy', this)"></button>
+                <button class="level-btn" id="level-medium" onclick="changeLevel('medium', this)"></button>
+                <button class="level-btn" id="level-hard" onclick="changeLevel('hard', this)"></button>
+
+                <hr style="width: 100%; border: 0; border-top: 1px solid #ccc; margin: 10px 0;">
+
+                <button class="btn-small" id="restart-button" style="background-color: #ff7675;" onclick="initGame()"></button>
+                <button class="btn-small" id="menu-button" style="background-color: #00796b;" onclick="showMenu()">Мәзірге | В меню</button>
+            </div>
+        </div>
+    </div>
+	
+
+
+
+    <script>
+        let totalScore = 0;
+        let audioCtx;
+        // Задаем параметр - храним ли слова в самом html или во внешних файлах - но это требует IIS
+        const useBase64 = true;
+        let base64Data;
+        let csvUrl;
+        let currentCategory = 'dishes';
+
+        if (useBase64) {setBase64data();}
+        else {
+           if (currentCategory === 'dishes') {csvUrl = 'dish.csv';}
+           else if (currentCategory === 'clothes'){csvUrl = 'clothes.csv';}
+           else if (currentCategory === 'tech'){csvUrl = 'tech.csv';}
+           else if (currentCategory === 'food'){csvUrl = 'food.csv';}
+        }
+
+        function updateScore(points) {
+            totalScore += points;
+            document.getElementById('score-value').innerText = totalScore;
+        }
+
+        function playMatchSound() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+            osc.frequency.setValueAtTime(523, audioCtx.currentTime); osc.frequency.exponentialRampToValueAtTime(880, audioCtx.currentTime + 0.1);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+            osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+        }
+
+        const categories = {
+            dishes: { title: { kz: "Ыдыс-аяқ", ru: "Посуда", en: "Dishes" }, icon: "☕️", words: [
+                {kz:"Тәрелке", ru:"Тарелка"}, {kz:"Қасық", ru:"Ложка"}, {kz:"Шанышқы", ru:"Вилка"}, {kz:"Пышақ", ru:"Нож"},
+                {kz:"Кесе", ru:"Пиала"}, {kz:"Шайнек", ru:"Чайник"}, {kz:"Таба", ru:"Сковорода"}, {kz:"Кәстрөл", ru:"Кастрюля"},
+                {kz:"Ожау", ru:"Черпак"}, {kz:"Дастарқан", ru:"Скатерть"}, {kz:"Майлық", ru:"Салфетка"}, {kz:"Құмыра", ru:"Кувшин"}
+            ]},
+            clothes: { title: { kz: "Киім", ru: "Одежда", en: "Clothes" }, icon: "👗", words: [
+                {kz:"Көйлек", ru:"Платье"}, {kz:"Шалбар", ru:"Брюки"}, {kz:"Жейде", ru:"Рубашка"}, {kz:"Бөрік", ru:"Шапка"},
+                {kz:"Аяқ киім", ru:"Обувь"}, {kz:"Күртеше", ru:"Куртка"}, {kz:"Шұлық", ru:"Носки"}, {kz:"Белдемше", ru:"Юбка"},
+                {kz:"Жемпір", ru:"Свитер"}, {kz:"Тон", ru:"Шуба"}, {kz:"Шарф", ru:"Шарф"}, {kz:"Қолғап", ru:"Варежки"}
+            ]},
+            tech: { title: { kz: "Техника", ru: "Техника", en: "Technology" }, icon: "💻", words: [
+                {kz:"Теледидар", ru:"Телевизор"}, {kz:"Тоңазытқыш", ru:"Холодильник"}, {kz:"Телефон", ru:"Телефон"}, {kz:"Компьютер", ru:"Компьютер"},
+                {kz:"Пеш", ru:"Плита"}, {kz:"Шаңсорғыш", ru:"Пылесос"}, {kz:"Үтік", ru:"Утюг"}, {kz:"Кір жуғыш", ru:"Стир. машина"},
+                {kz:"Фен", ru:"Фен"}, {kz:"Фотоаппарат", ru:"Фотоаппарат"}, {kz:"Құлаққап", ru:"Наушники"}, {kz:"Микротолқын", ru:"Микроволновка"}
+            ]},
+            food: {title: { kz: "Тамақ", ru: "Еда", en: "Food" }, icon: "🍎", words: [
+                {kz:"Алма", ru:"Яблоко"}, {kz:"Алмұрт", ru:"Груша"}, {kz:"Банан", ru:"Банан"}, {kz:"Қияр", ru:"Огурец"},
+                {kz:"Қызанақ", ru:"Помидор"}, {kz:"Сәбіз", ru:"Морковь"}, {kz:"Пияз", ru:"Лук"}, {kz:"Жүзім", ru:"Виноград"},
+                {kz:"Қауын", ru:"Дыня"}, {kz:"Қарбыз", ru:"Арбуз"}, {kz:"Шие", ru:"Вишня"}, {kz:"Құлпынай", ru:"Клубника"}
+            ]},
+            school: {title: { kz: "Мектеп", ru: "Школа", en: "School" }, icon: "🎒", words: [
+                {kz:"Мектеп", ru:"Школа"}, {kz:"Мұғалім", ru:"Учитель"}, {kz:"Оқушы", ru:"Ученик"}, {kz:"Парта", ru:"Парта"},
+                {kz:"Тақта", ru:"Доска"}, {kz:"Кітап", ru:"Книга"}, {kz:"Дәптер", ru:"Тетрадь"}, {kz:"Қалам", ru:"Ручка"},
+                {kz:"Өшіргіш", ru:"Ластик"}, {kz:"Сызғыш", ru:"Линейка"}, {kz:"Сөмке", ru:"Сумка"}, {kz:"Күнделік", ru:"Дневник"}
+            ]},
+            family: {title: { kz: "Отбасы", ru: "Семья", en: "Family" }, icon: "👨‍👩‍👧‍👦", words: [
+                {kz:"Әке", ru:"Отец"}, {kz:"Ана", ru:"Мать"}, {kz:"Бала", ru:"Ребенок"}, {kz:"Ата", ru:"Дедушка"},
+                {kz:"Әже", ru:"Бабушка"}, {kz:"Аға", ru:"Брат"}, {kz:"Әпке", ru:"Сестра"}, {kz:"Отбасы", ru:"Семья"},
+                {kz:"Жиен", ru:"Племянник"}, {kz:"Немере", ru:"Внук"}, {kz:"Келін", ru:"Невестка"}, {kz:"Күйеу", ru:"Муж"}
+            ]},
+            furniture: {title: { kz: "Үй", ru: "Дом", en: "House" }, icon: "🛋", words: [
+                {kz:"Үстел", ru:"Стол"}, {kz:"Орындық", ru:"Стул"}, {kz:"Кереует", ru:"Кровать"}, {kz:"Шкаф", ru:"Шкаф"},
+                {kz:"Диван", ru:"Диван"}, {kz:"Сөре", ru:"Полка"}, {kz:"Айна", ru:"Зеркало"}, {kz:"Кресло", ru:"Кресло"},
+                {kz:"Кілем", ru:"Ковер"}, {kz:"Жастық", ru:"Подушка"}, {kz:"Перде", ru:"Штора"}, {kz:"Шам", ru:"Лампа"}
+            ]},
+            weather: { title: { kz: "Ауа райы", ru: "Погода", en: "Weather" }, icon: "🌈", words: [
+                {kz:"Күн", ru:"Солнце"}, {kz:"Жаңбыр", ru:"Дождь"}, {kz:"Қар", ru:"Снег"}, {kz:"Жел", ru:"Ветер"},
+                {kz:"Бұлт", ru:"Облако"}, {kz:"Найзағай", ru:"Гроза"}, {kz:"Тұман", ru:"Туман"}, {kz:"Жылы", ru:"Тепло"},
+                {kz:"Бұршақ", ru:"Град"}, {kz:"Шық", ru:"Роса"}, {kz:"Аяз", ru:"Мороз"}, {kz:"Кемпірқосақ", ru:"Радуга"}
+            ]}
+        };
+
+        function getCategoryTitle(category) {
+            const selectedPair = document.querySelector('input[name="langPair"]:checked').value;
+            const languages = selectedPair.split('-');
+
+            return `${category.title[languages[0]]} | ${category.title[languages[1]]}`;
+        }
+
+
+        let currentLevel = 'easy';
+        let flippedCards = [];
+        let matchedCount = 0;
+        let canFlip = true;
+
+        function buildMenu() {
+            const grid = document.getElementById('menuGrid');
+
+            grid.innerHTML = '';
+            for (let key in categories) {
+                const btn = document.createElement('button');
+                btn.className = 'btn-cat';
+
+                btn.innerHTML = `<span class="icon">${categories[key].icon}</span><span>${getCategoryTitle(categories[key])}</span>`;
+
+                btn.onclick = () => startGame(key);
+                grid.appendChild(btn);
+            }
+        }
+
+        function changeLevel(lvl, btn) {
+            currentLevel = lvl;
+            document.querySelectorAll('.level-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            initGame();
+        }
+
+        function showMenu() {
+            document.getElementById('menu').classList.remove('hidden');
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('win-message').style.display = 'none';
+            stopFireworks();
+        }
+
+        function startGame(cat) {
+            currentCategory = cat;
+            document.getElementById('menu').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            document.getElementById('game-title').innerText = `${categories[cat].icon} ${getCategoryTitle(categories[cat])} ${categories[cat].icon}`;
+            initGame();
+        }
+
+        //Эта функция для считывания xsv файлов - результат кидается в массив
+        async function fetchWordsFromLocalCSV() {
+            try {
+                const response = await fetch(csvUrl);
+                if (!response.ok) throw new Error('Файл CSV не найден');
+                const csvText = await response.text();
+
+                // Простой парсинг CSV
+                const rows = csvText.split('\n');
+                const words = [];
+
+                // Начинаем с 1, чтобы пропустить заголовок
+                for (let i = 1; i < rows.length; i++) {
+                    const columns = rows[i].split(',');
+                    if (columns.length >= 3) {
+                        words.push({
+                            kz: columns[1].trim(), // Колонка B
+                            ru: columns[2].trim(),  // Колонка C
+                            en: columns[3].trim()
+                        });
+                    }
+                }
+                return words;
+            } catch (e) {
+                console.error("Ошибка чтения локального CSV:", e);
+                return [];
+            }
+        }
+
+	function setBase64data()
+	{
+        if (currentCategory === 'dishes') {base64Data = "Tk4sS2F6YWtoLFJ1c3NpYW4sRW5nbGlzaAoxLNCi05nRgNC10LvQutC1LNCi0LDRgNC10LvQutCwLFBsYXRlCjIs0prQsNGB0YvSmyzQm9C+0LbQutCwLFNwb29uCjMs0KjQsNC90YvRiNKb0Yss0JLQuNC70LrQsCxGb3JrCjQs0J/Ri9GI0LDSmyzQndC+0LYsS25pZmUKNSzQmtC10YHQtSzQn9C40LDQu9CwLEJvd2wKNizQqNCw0LnQvdC10Los0KfQsNC50L3QuNC6LEtldHRsZQo3LNCi0LDQsdCwLNCh0LrQvtCy0L7RgNC+0LTQsCxGcnlpbmcgcGFuCjgs0JrTmdGB0YLRgNOp0Lss0JrQsNGB0YLRgNGO0LvRjyxQYW4KOSzQntC20LDRgyzQp9C10YDQv9Cw0LosTGFkbGUKMTAs0JTQsNGB0YLQsNGA0pvQsNC9LNCh0LrQsNGC0LXRgNGC0YwsVGFibGVjbG90aAoxMSzQnNCw0LnQu9GL0pss0KHQsNC70YTQtdGC0LrQsCxOYXBraW4KMTIs0prSsdC80YvRgNCwLNCa0YPQstGI0LjQvSxKdWcgLyBwaXRjaGVyCjEzLNCh0LDQv9GC0YvQsNGP0pss0JrRgNGD0LbQutCwLE11ZwoxNCzQodGC0LDSm9Cw0L0s0KHRgtCw0LrQsNC9LEdsYXNzCjE1LNCf0LDQutC10YIs0J/QsNC60LXRgixCYWcKMTYs0JbRi9C70YLRi9GAINKb0LDSk9Cw0Lcs0KTQvtC70YzQs9CwLEZvaWwKMTcs0JHTqdGC0LXQu9C60LUs0JHRg9GC0YvQu9C60LAsQm90dGxlCjE4LNKa0rHRgtGLLNCR0LDQvdC60LAsSmFyCjE5LNCV0LvQtdC6LNCh0LjRgtC+LFNpZXZlIC8gU3RyYWluZXIKMjAs0KjQsNC5INC00LXQvNC00LXQs9GW0Ygs0JfQsNCy0LDRgNC90LjQuixUZWFwb3QKMjEs0prQsNKb0L/QsNKbLNCa0YDRi9GI0LrQsCxMaWQKMjIs0prQvtGA0LDQvyzQmtC+0YDQvtCx0LrQsCxCb3gKMjMs0KLQsNCx0LAgKNC/0LXRiNC60LUg0LDRgNC90LDQu9KT0LDQvSks0J/RgNC+0YLQuNCy0LXQvdGMLEJha2luZyBzaGVldAoyNCzQotC10YDQvNC+0YEs0KLQtdGA0LzQvtGBLFRoZXJtb3MKMjUs0prQsNC90YLRgdCw0LvSk9GL0Ygs0KHQsNGA0YXQsNGA0L3QuNGG0LAsU3VnYXIgYm93bAoyNizQotKx0LfRgdCw0LvSk9GL0Ygs0KHQvtC70L7QvdC60LAsU2FsdCBzaGFrZXIKMjcs0KjRi9C90Ysg0pvSsdC80YvRgNCwLNCT0YDQsNGE0LjQvSxEZWNhbnRlcgoyOCzSmtCw0LfQsNC9LNCa0LDQt9Cw0L0sQ2F1bGRyb24KMjks0J3QsNC90L/QsNC90LjRgSAvINCi0ZbRgNC10YPRltGILNCf0L7QtNC90L7RgSxUcmF5CjMwLNCe0pvRgtCw0YMs0KHQutCw0LvQutCwLFJvbGxpbmcgcGluCjMxLNKa0LDQu9Cw0pvRiNCwLNCb0L7Qv9Cw0YLQutCwLFNwYXR1bGEKMzIs0KLQvtGB0YLQsNKT0LDQvSAvINCi0LDQsdCw0pss0JzQuNGB0LrQsCxUdXJlZW4KMzMs0JXRgiDRgtCw0YDRgtKb0YvRiCzQnNGP0YHQvtGA0YPQsdC60LAsTWVhdCBncmluZGVyCjM0LNCc0LjQutGB0LXRgCzQnNC40LrRgdC10YAsTWl4ZXIKMzUs0JrQvtGE0LUg0q/Qs9GW0YLQutGW0Ygs0JrQvtGE0LXQvNC+0LvQutCwLENvZmZlZSBncmluZGVyCjM2LNKu0LrQutGW0Ygs0KLQtdGA0LrQsCxHcmF0ZXI=";}
+           else if (currentCategory === 'clothes'){base64Data = "Tk4sS2F6YWtoLFJ1c3NpYW4sRW5nbGlzaAoxLNCa0q/RgNGC0LXRiNC1LNCa0YPRgNGC0LrQsCxKYWNrZXQKMizQqNKx0LvRi9KbLNCd0L7RgdC60LgsU29ja3MKMyzQkdC10LvQtNC10LzRiNC1LNCu0LHQutCwLFNraXJ0CjQs0JbQtdC80L/RltGALNCh0LLQuNGC0LXRgCxTd2VhdGVyCjUs0KLQvtC9LNCo0YPQsdCwLEZ1ciBjb2F0CjYs0KjQsNGA0YQs0KjQsNGA0YQsU2NhcmYKNyzQkdC40Y/Qu9Cw0Lks0JLQsNGA0LXQttC60LgsTWl0dGVucwo4LNKa0L7Qu9KT0LDQvyzQn9C10YDRh9Cw0YLQutC4LEdsb3Zlcwo5LNCo0LDRgNGELNCo0LDRgNGELFNjYXJmCjEwLNCV0YLRltC6LNCh0LDQv9C+0LPQuCxIYW5ka2VyY2hpZWYKMTEs0JzSsdGA0YvQvSDQvtGA0LDQvNCw0Lss0J3QvtGB0L7QstC+0Lkg0L/Qu9Cw0YLQvtC6LEhhbmRrZXJjaGllZgoxMizQpNGD0YLQsdC+0LvQutCwLNCk0YPRgtCx0L7Qu9C60LAsVC1zaGlydAoxMyzQmtGA0L7RgdGB0L7QstC60LAs0JrRgNC+0YHRgdC+0LLQutC4LFNuZWFrZXJzCjE0LNCo0L7RgNGC0Yss0KjQvtGA0YLRiyxTaG9ydHMKMTUs0KjQu9GP0L/QsCzQqNC70Y/Qv9CwLEhhdAoxNizQqNC+0LzRi9C70YMg0LrQuNGW0LzRlizQmtGD0L/QsNC70YzQvdC40LosU3dpbXN1aXQKMTcs0J/QsNC70YzRgtC+LNCf0LDQu9GM0YLQvixDb2F0CjE4LNCa0LXQv9C60LAs0JrQtdC/0LrQsCxDYXAKMTks0JrQvtC70LPQvtGC0LrQuCzQmtC+0LvQs9C+0YLQutC4LFRpZ2h0cwoyMCzQodOp0LzQutC1LNCh0YPQvNC60LAsQmFnCjIxLNCo0LDQsdCw0LTQsNC9LNCn0LXQvNC+0LTQsNC9LFN1aXRjYXNlCjIyLNKa0L7Qu9GI0LDRgtGL0YAs0JfQvtC90YIsVW1icmVsbGE=";}
+           else if (currentCategory === 'tech'){base64Data = "Tk4sS2F6YWtoLFJ1c3NpYW4sRW5nbGlzaAoxLNCi0LXQu9C10LTQuNC00LDRgCzQotC10LvQtdCy0LjQt9C+0YAsVFYgLyBUZWxldmlzaW9uCjIs0KLQvtKj0LDQt9GL0YLSm9GL0Ygs0KXQvtC70L7QtNC40LvRjNC90LjQuixSZWZyaWdlcmF0b3IgLyBGcmlkZ2UKMyzQotC10LvQtdGE0L7QvSzQotC10LvQtdGE0L7QvSxQaG9uZQo0LNCa0L7QvNC/0YzRjtGC0LXRgCzQmtC+0LzQv9GM0Y7RgtC10YAsQ29tcHV0ZXIKNSzQn9C10Ygs0J/Qu9C40YLQsCxTdG92ZQo2LNCo0LDSo9GB0L7RgNKT0YvRiCzQn9GL0LvQtdGB0L7RgSxWYWN1dW0gY2xlYW5lcgo3LNKu0YLRltC6LNCj0YLRjtCzLElyb24KOCzQmtGW0YAg0LbRg9KT0YvRiCzQodGC0LjRgNCw0LvRjNC90LDRjyDQvNCw0YjQuNC90LAsV2FzaGluZyBtYWNoaW5lCjks0KTQtdC9LNCo0LDRiCDQutC10L/RgtGW0YDQs9GW0YgsSGFpcmRyeWVyCjEwLNCk0L7RgtC+0LDQv9C/0LDRgNCw0YIs0KTQvtGC0L7QsNC/0L/QsNGA0LDRgixDYW1lcmEKMTEs0prSsdC70LDSm9Kb0LDQvyzQndCw0YPRiNC90LjQutC4LEhlYWRwaG9uZXMKMTIs0JzQuNC60YDQvtGC0L7Qu9Kb0YvQvSzQnNC40LrRgNC+0LLQvtC70L3QvtCy0LrQsCxNaWNyb3dhdmUKMTMs0JzQvtC90LjRgtC+0YAs0JzQvtC90LjRgtC+0YAsTW9uaXRvcgoxNCzQn9C10YDQvdC10YLQsNKb0YLQsCzQmtC70LDQstC40LDRgtGD0YDQsCxLZXlib2FyZAoxNSzQn9C70LDQvdGI0LXRgizQn9C70LDQvdGI0LXRgixUYWJsZXQKMTYs0J3QvtGD0YLQsdGD0Los0J3QvtGD0YLQsdGD0LosTGFwdG9wCjE3LNCi0ZbQvdGC0YPRltGALNCa0L7QvNC/0YzRjtGC0LXRgNC90LDRjyDQvNGL0YjRjCxNb3VzZQoxOCzQoNC+0LfQtdGC0LrQsCzQoNC+0LfQtdGC0LrQsCxTb2NrZXQKMTks0KHRi9C8LNCf0YDQvtCy0L7QtCxXaXJlIC8gQ2FibGUKMjAs0JHSsdGA0LDSk9GL0Ygs0J7RgtCy0LXRgNGC0LrQsCxTY3Jld2RyaXZlcgoyMSzQotC10YHRgtC10YAs0KLQtdGB0YLQtdGALFRlc3RlcgoyMizQkdKx0YDSk9GLLNCU0YDQtdC70YwsRHJpbGwKMjMsVVNCLdGE0LvQtdGI0LrQsCxVU0It0YTQu9C10YjQutCwLFVTQiBmbGFzaCBkcml2ZQoyNCzSmtGD0LDRgtGC0LDSk9GL0Ygs0JfQsNGA0Y/QtNC90L7QtSDRg9GB0YLRgNC+0LnRgdGC0LLQvixDaGFyZ2VyCjI1LNCR0LDRgtCw0YDQtdGPLNCR0LDRgtCw0YDQtdC50LrQsCxCYXR0ZXJ5CjI2LNCU0YvQsdGL0YEg0LfQvtGA0LDQudGC0pvRi9GIIC8g0JTQuNC90LDQvNC40LrRgtC10YAs0JrQvtC70L7QvdC60LgsU3BlYWtlcnM=";}
+           else if (currentCategory === 'food'){base64Data = "Tk4sS2F6YWtoLFJ1c3NpYW4sRW5nbGlzaAoxLNCQ0LvQvNCwLNCv0LHQu9C+0LrQvixBcHBsZQoyLNCQ0LvQvNKx0YDRgizQk9GA0YPRiNCwLFBlYXIKMyzQkdCw0L3QsNC9LNCR0LDQvdCw0L0sQmFuYW5hCjQs0prQuNGP0YAs0J7Qs9GD0YDQtdGGLEN1Y3VtYmVyCjUs0prRi9C30LDQvdCw0pss0J/QvtC80LjQtNC+0YAsVG9tYXRvCjYs0KHTmdCx0ZbQtyzQnNC+0YDQutC+0LLRjCxDYXJyb3QKNyzQn9C40Y/QtyzQm9GD0LosT25pb24KOCzQltKv0LfRltC8LNCS0LjQvdC+0LPRgNCw0LQsR3JhcGUKOSzSmtCw0YPRi9C9LNCU0YvQvdGPLE1lbG9uCjEwLNKa0LDRgNCx0YvQtyzQkNGA0LHRg9C3LFdhdGVybWVsb24KMTEs0KjQuNC1LNCS0LjRiNC90Y8sQ2hlcnJ5CjEyLNKa0rHQu9C/0YvQvdCw0Lks0JrQu9GD0LHQvdC40LrQsCxTdHJhd2JlcnJ5CjEzLNCQ0YHSm9Cw0LHQsNKbLNCi0YvQutCy0LAsUHVtcGtpbgoxNCzQodCw0YDRi9C80YHQsNKbLNCn0LXRgdC90L7QuixHYXJsaWMKMTUs0JrQsNGA0YLQvtC/LNCa0LDRgNGC0L7RhNC10LvRjCxQb3RhdG8KMTYs0JDRgdC606nQuizQo9C60YDQvtC/LERpbGwKMTcs0JDQvdCw0YAs0JPRgNCw0L3QsNGCLFBvbWVncmFuYXRlCjE4LNCV0YIs0JzRj9GB0L4sTWVhdAoxOSzQotCw0YPRi9KbLNCa0YPRgNC40YbQsCxDaGlja2VuCjIwLNCW0rHQvNGL0YDRgtKb0LAs0K/QudGG0L4sRWdnCjIxLNKa0YPRi9GA0YvQu9KT0LDQvSDQttKx0LzRi9GA0YLSm9CwLNCv0LjRh9C90LjRhtCwLEZyaWVkIGVnZwoyMizQntC80LvQtdGCLNCe0LzQu9C10YIsT21lbGV0CjIzLNCo0L7RiNKb0LAg0LXRgtGWLNCh0LLQuNC90LjQvdCwLFBvcmsKMjQs0KLSsdC3LNCh0L7Qu9GMLFNhbHQKMjUs0prQsNC90YIs0KHQsNGF0LDRgCxTdWdhcgoyNizQkdKx0YDRi9GILNCf0LXRgNC10YYsUGVwcGVyCjI3LNCi05nRgtGC0ZYg0LHSsdGA0YvRiCzQodC70LDQtNC60LjQuSDQv9C10YDQtdGGLEJlbGwgcGVwcGVyCjI4LNCW0LXRgCDQttCw0qPSk9Cw0pPRiyzQkNGA0LDRhdC40YEsUGVhbnV0cwoyOSzQodKv0YIs0JzQvtC70L7QutC+LE1pbGsKMzAs0JDQudGA0LDQvSzQmtC10YTQuNGALEtlZmlyCjMxLNCT0YDQtdC6INC20LDSo9KT0LDSk9GLLNCT0YDQtdGG0LrQuNC5INC+0YDQtdGFLFdhbG51dAozMizQk9GA0LDQvdC+0LvQsCzQk9GA0LDQvdC+0LvQsCxHcmFub2xhCjMzLNCo0L7QutC+0LvQsNC0LNCo0L7QutC+0LvQsNC0LENob2NvbGF0ZQozNCzQmtKv0YDRltGILNCg0LjRgSxSaWNlCjM1LNKa0LDRgNCw0pvSsdC80YvSmyzQk9GA0LXRh9C60LAsQnVja3doZWF0CjM2LNCR0L7RgtKb0LAs0JrQsNGI0LAsUG9ycmlkZ2UKMzcs0KHSsdC70Ysg0LHQvtGC0pvQsNGB0Yss0J7QstGB0Y/QvdC60LAsT2F0bWVhbAozOCzQltKv0LPQtdGA0ZYg0LbQsNGA0LzQsNGB0Yss0JrRg9C60YPRgNGD0LfQvdCw0Y8g0LrRgNGD0L/QsCxDb3JuIGdyaXRzCjM5LNCW0q/Qs9C10YDRlizQmtGD0LrRg9GA0YPQt9CwLENvcm4KNDAs0J/QvtC/0LrQvtGA0L0s0J/QvtC/0LrQvtGA0L0sUG9wY29ybgo0MSzQmtOZ0LTRlizQmtCw0LHQsNGH0L7QuixadWNjaGluaQo0MizQkdCw0Y/Qu9C00Yss0JHQsNC60LvQsNC20LDQvSxFZ2dwbGFudAo0MyzQktCw0YTQu9C4LNCS0LDRhNC70LgsV2FmZmxlcwo0NCzQndCw0L0s0KXQu9C10LEsQnJlYWQKNDUs0KHQvtGA0L/QsCzQodGD0L8sU291cAo0NizQn9C10YfQtdC90YzQtSzQn9C10YfQtdC90YzQtSxDb29raWVzCjQ3LNCi0L7RgNGCLNCi0L7RgNGCLENha2UKNDgs0JHTmdC70ZbRiCzQn9C40YDQvtCzLFBpZQo0OSzQkdOZ0LvRltGI0YLQtdGALNCf0LjRgNC+0LbQutC4LFBhdHRpZXMgLyBQaXJvemhraQo1MCzTqNGB0ZbQvNC00ZbQuiDQvNCw0LnRiyzQoNCw0YHRgtC40YLQtdC70YzQvdC+0LUg0LzQsNGB0LvQvixWZWdldGFibGUgb2lsCjUxLNCh0LDRgNGLINC80LDQuSzQodC70LjQstC+0YfQvdC+0LUg0LzQsNGB0LvQvixCdXR0ZXIKNTIs0JHRg9GC0LXRgNCx0YDQvtC0LNCR0YPRgtC10YDQsdGA0L7QtCxTYW5kd2ljaAo1MyzQhtGA0ZbQvNGI0ZbQuizQodGL0YAsQ2hlZXNlCjU0LNCo0rHQttGL0pss0JrQvtC70LHQsNGB0LAsU2F1c2FnZQo1NSzQqNKx0LbRi9Kb0YjQsNC70LDRgCzQodC+0YHQuNGB0LrQuCxTYXVzYWdlcwo1NizQodCw0LvQsNGCLNCh0LDQu9Cw0YIsU2FsYWQ=";
+}	
+
+}
+
+        function getWordsFromBase64() {
+          try {
+              // 1. Декодируем Base64 в двоичные данные
+              const binaryString = window.atob(base64Data);
+              const bytes = new Uint8Array(binaryString.length);
+              for (let i = 0; i < binaryString.length; i++) {
+                  bytes[i] = binaryString.charCodeAt(i);
+              }
+
+              // 2. Превращаем байты в текст (UTF-8 важен для казахских букв!)
+              const decoder = new TextDecoder('utf-8');
+              const csvText = decoder.decode(bytes);
+
+              // 3. Парсим CSV как обычно
+              const rows = csvText.trim().split('\n');
+              const words = [];
+              for (let i = 1; i < rows.length; i++) {
+                  const columns = rows[i].split(',');
+                  if (columns.length >= 4) {
+                      words.push({
+                          kz: columns[1].trim(),
+                          ru: columns[2].trim(),
+                          en: columns[3].trim()
+                      });
+                  }
+              }
+              return words;
+          } catch (e) {
+              console.error("Ошибка Base64:", e);
+              return [];
+          }
+      }
+
+        async function initGame() {
+            const board = document.getElementById('gameBoard');
+            const selectedPair = document.querySelector('input[name="langPair"]:checked').value;
+            
+
+            if (selectedPair === 'kz-ru') {
+                board.innerHTML = 'Жүктеу... / Загрузка...';
+            } else if (selectedPair === 'ru-en') {
+                board.innerHTML = 'Загрузка... / Loading...';
+            } else {
+                board.innerHTML = 'Жүктеу... / Loading...';
+            }
+
+            matchedCount = 0;
+            flippedCards = [];
+            canFlip = true;
+            document.getElementById('win-message').style.display = 'none';
+            stopFireworks();
+
+            let pairCount = (currentLevel === 'easy') ? 8 : 12;
+            let allWords = [];
+
+
+            // Если выбрана категория "Посуда","Одежда", "Техника", "Еда" тянем из CSV
+            if (currentCategory === 'dishes'
+               || currentCategory === 'clothes'
+               || currentCategory === 'tech'
+               || currentCategory === 'food') {
+               if (useBase64)
+		{setBase64data();
+                  allWords = getWordsFromBase64();}
+               else
+                allWords = await fetchWordsFromLocalCSV();
+            } else {
+                allWords = categories[currentCategory].words;
+            }
+
+
+            board.innerHTML = '';
+
+            // Перемешиваем и выбираем нужное количество рандомно
+            let selectedWords = [...allWords]
+                .sort(() => Math.random() - 0.5)
+                .slice(0, pairCount);
+
+            //let levelWords = categories[currentCategory].words.slice(0, pairCount);
+            let deck = [];
+
+
+            const languages = selectedPair.split('-');
+
+            selectedWords.forEach((wordObj, index) => {
+                const firstWord = wordObj[languages[0]];
+                const secondWord = wordObj[languages[1]];
+
+                if (!firstWord || !secondWord) {
+                    console.error('Нет перевода для языковой пары:', selectedPair, wordObj);
+                    return;
+                }
+
+                if (currentLevel === 'hard') {
+                    deck.push({ id: index, text: firstWord });
+                    deck.push({ id: index, text: secondWord });
+                } else {
+                    const fullText = `${firstWord}\n(${secondWord})`;
+                    deck.push({ id: index, text: fullText });
+                    deck.push({ id: index, text: fullText });
+                }
+            });
+
+            deck.sort(() => Math.random() - 0.5);
+
+            const isVertical = document.getElementById('ver').checked;
+            if (currentLevel === 'easy') {
+                board.style.gridTemplateColumns = `repeat(4, 100px)`;
+            } else {
+                board.style.gridTemplateColumns = isVertical ? `repeat(4, 100px)` : `repeat(6, 100px)`;
+            }
+
+            deck.forEach(item => {
+                const card = document.createElement('div');
+                card.classList.add('card');
+                card.dataset.id = item.id;
+                card.innerHTML = `<span>${item.text.replace('\n', '<br>')}</span>`;
+                card.onclick = () => handleCardClick(card);
+                board.appendChild(card);
+            });
+        }
+
+        function handleCardClick(card) {
+            if (!canFlip || card.classList.contains('flipped') || card.classList.contains('matched')) return;
+            card.classList.add('flipped');
+            flippedCards.push(card);
+            if (flippedCards.length === 2) {
+                canFlip = false;
+                const [c1, c2] = flippedCards;
+                if (c1.dataset.id === c2.dataset.id) {
+                    playMatchSound();
+                    let pointsToAdd = (currentLevel === 'hard') ? 2 : 1;
+                    updateScore(pointsToAdd);
+
+                    setTimeout(() => {
+                        c1.classList.replace('flipped', 'matched');
+                        c2.classList.replace('flipped', 'matched');
+                        matchedCount += 2;
+                        flippedCards = []; canFlip = true;
+                        if (matchedCount === (currentLevel === 'easy' ? 16 : 24)) {
+                            startFireworks();
+                            document.getElementById('win-message').style.display = 'block';
+                        }
+                    }, 400);
+                } else {
+                    setTimeout(() => {
+                        c1.classList.remove('flipped');
+                        c2.classList.remove('flipped');
+                        flippedCards = []; canFlip = true;
+                    }, 1000);
+                }
+            }
+        }
+
+        const canvas = document.getElementById('fireworks');
+        const ctx = canvas.getContext('2d');
+        let particles = [], animationId;
+
+        function startFireworks() {
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+            for(let i=0; i<100; i++) particles.push({ x: canvas.width/2, y: canvas.height/2, vx: (Math.random()-0.5)*15, vy: (Math.random()-0.5)*15, color: `hsl(${Math.random()*360}, 100%, 50%)`, size: Math.random()*5+2 });
+            (function animate() {
+                ctx.clearRect(0,0,canvas.width,canvas.height);
+                particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.2; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill(); });
+                animationId = requestAnimationFrame(animate);
+            })();
+        }
+        function stopFireworks() { cancelAnimationFrame(animationId); ctx.clearRect(0,0,canvas.width,canvas.height); particles = []; }
+
+//        buildMenu();
+
+        function updateLanguage(selectedPair) {
+            const titleElement = document.getElementById('main-title');
+            const menuButton = document.getElementById('menu-button');
+            const proverbLabel = document.getElementById('proverb-label');
+            const scoreLabel = document.getElementById('score-label');
+            const settingsTitle = document.getElementById('settings-title');
+            const labelHor = document.getElementById('label-hor');
+            const labelVer = document.getElementById('label-ver');
+
+            const restartButton = document.getElementById('restart-button');
+            const levelTitle = document.getElementById('level-title');
+            const levelEasy = document.getElementById('level-easy');
+            const levelMedium = document.getElementById('level-medium');
+            const levelHard = document.getElementById('level-hard');
+            const winMessage = document.getElementById('win-message');
+
+            switch (selectedPair) {
+                case 'kz-ru':
+                    titleElement.innerText = 'Меморина (Қазақ - Орыс)';
+                    proverbLabel.innerText = 'Ақыл — тозбайтын тон, білім — таусылмайтын кен.';
+                    menuButton.innerText = 'Мәзірге | В меню';
+                    scoreLabel.innerText = 'ҰПАЙ | ОЧКИ';
+                    settingsTitle.innerText = 'Бағыты | Ориентация:';
+                    labelHor.innerText = '🖥️ Жатық | Гориз.';
+                    labelVer.innerText = '📱 Тік | Верт.';
+                    restartButton.innerText = 'Қайталау | Заново';
+                    levelTitle.innerText = 'Деңгей | Уровень:';
+                    levelEasy.innerText = 'Жеңіл | Легкий (4x4)';
+                    levelMedium.innerText = 'Орташа | Средний (6x4)';
+                    levelHard.innerText = 'Қиын | Сложный (6x4)';
+                    winMessage.innerText = 'Керемет! Отлично! 🏆';
+                    break;
+
+                case 'ru-en':
+                    titleElement.innerText = 'Меморина (Русский - Английский)';
+                    proverbLabel.innerText = 'Ум — одежда, которая не изнашивается, знания — неиссякаемый клад.';
+                    menuButton.innerText = 'В меню | Menu';
+                    scoreLabel.innerText = 'ОЧКИ | POINTS';
+                    settingsTitle.innerText = 'Ориентация | Orientation:';
+                    labelHor.innerText = '🖥️ Гориз. | Horiz.';
+                    labelVer.innerText = '📱 Верт. | Vert.';
+                    restartButton.innerText = 'Заново | Restart';
+                    levelTitle.innerText = 'Уровень | Level:';
+                    levelEasy.innerText = 'Легкий | Easy (4x4)';
+                    levelMedium.innerText = 'Средний | Medium (6x4)';
+                    levelHard.innerText = 'Сложный | Hard (6x4)';
+                    winMessage.innerText = 'Отлично! Well done! 🏆';
+                    break;
+
+                case 'kz-en':
+                    titleElement.innerText = 'Меморина (Қазақ - Ағылшын)';
+                    proverbLabel.innerText = 'Wisdom is a garment that never wears out; knowledge is a treasure that never runs dry.';
+                    menuButton.innerText = 'Мәзірге | Menu';
+                    scoreLabel.innerText = 'ҰПАЙ | POINTS';
+                    settingsTitle.innerText = 'Бағыты | Orientation:';
+                    labelHor.innerText = '🖥️ Жатық | Horiz.';
+                    labelVer.innerText = '📱 Тік | Vert.';
+                    restartButton.innerText = 'Қайталау | Restart';
+                    levelTitle.innerText = 'Деңгей | Level:';
+                    levelEasy.innerText = 'Жеңіл | Easy (4x4)';
+                    levelMedium.innerText = 'Орташа | Medium (6x4)';
+                    levelHard.innerText = 'Қиын | Hard (6x4)';
+                    winMessage.innerText = 'Керемет! Well done! 🏆';
+                    break;
+            }
+
+            buildMenu();
+
+            if (!document.getElementById('game-screen').classList.contains('hidden')) {
+                document.getElementById('game-title').innerText =
+                    `${categories[currentCategory].icon} ${getCategoryTitle(categories[currentCategory])} ${categories[currentCategory].icon}`;
+            }
+        }
+
+        // Обработчик выбора языковой пары
+        document.querySelectorAll('input[name="langPair"]').forEach(radio => {
+            radio.addEventListener('change', event => {
+                updateLanguage(event.target.value);
+            });
+        });
+
+        // Начальная инициализация приложения
+        document.addEventListener('DOMContentLoaded', function () {
+
+            const languageSelector = document.querySelector(
+                'input[name="langPair"]:checked'
+            );
+
+            if (!languageSelector) {
+                console.error('Не выбрана языковая пара');
+                return;
+            }
+
+            updateLanguage(languageSelector.value);
+
+        });
+
+    </script>
+</body>
+</html>
